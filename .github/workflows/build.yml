@@ -10,23 +10,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
+
       - name: Unzip project
         run: |
-          unzip -q dhad*project*.zip -d proj
-          if [ -f dict.json ]; then
-            mkdir -p proj/app/src/main/assets
-            cp dict.json proj/app/src/main/assets/dict.json
-          fi
+          ls -la
+          ZIP=""
+          BEST=0
+          for f in *.zip; do
+            [ -e "$f" ] || continue
+            t=$(git log -1 --format=%ct -- "$f")
+            echo "found: $f ($t)"
+            if [ "${t:-0}" -ge "$BEST" ]; then BEST="${t:-0}"; ZIP="$f"; fi
+          done
+          if [ -z "$ZIP" ]; then echo "NO ZIP FOUND"; exit 1; fi
+          echo "Using: $ZIP"
+          unzip -q "$ZIP" -d proj
+
       - name: Build APK
         working-directory: proj
         run: gradle assembleDebug --no-daemon --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
           name: dhad-apk
